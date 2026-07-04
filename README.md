@@ -57,6 +57,31 @@ A autenticação utiliza **JWT assinado assimetricamente com RSA**:
 - GNews API
 
 ---
+
+## Integração Contínua (CI/CD)
+
+O pipeline é configurado via GitHub Actions (`.github/workflows/`) e dispara automaticamente em todo `push` ou `pull request` na branch `master`. Ele é composto por três jobs:
+
+- **`backend-ci`** — provisiona uma máquina Ubuntu, instala o Java 21 e compila o projeto com `./mvnw clean package`. Garante que o backend não possui erros de compilação antes de qualquer merge.
+- **`frontend-ci`** — roda em paralelo ao backend. Instala o Node.js, executa `npm install` e `npm run build`, validando que o Vue.js compila sem erros.
+- **`docker-validation`** — só inicia se os dois jobs anteriores passarem (`needs: [backend-ci, frontend-ci]`). Executa `docker compose build` simulando o empacotamento completo da aplicação, garantindo que os containers estão prontos para produção.
+
+O paralelismo entre backend e frontend reduz o tempo de feedback. O estágio Docker elimina o problema clássico de "na minha máquina funciona".
+
+---
+
+## Estratégia de Cache
+
+O cache é implementado com Spring Cache (em memória) para proteger a cota da GNews API e reduzir a carga no banco de dados. Três pontos de cache foram definidos:
+
+- **Notícias em alta por categoria** — múltiplos usuários acessando a mesma categoria fazem apenas uma requisição à GNews; os demais leem da memória.
+- **Feed de dossiês recentes** — a listagem da página inicial, que é o endpoint de maior tráfego, é cacheada para evitar consultas repetidas ao PostgreSQL.
+- **Dossiês por notícia** — resultados indexados pela URL do artigo, protegendo o banco em picos de acesso a manchetes virais.
+
+A invalidação é feita com `@CacheEvict` vinculado ao método de inserção: quando um novo dossiê é publicado, o cache correspondente é destruído e reconstruído na próxima leitura, garantindo consistência dos dados.
+
+---
+
 ![Daily Planet Banner](https://uploads.jovemnerd.com.br/wp-content/uploads/2024/06/superman_jornal_planeta_diario__6zy43f.jpg)
 
 ## Como Rodar o Projeto
