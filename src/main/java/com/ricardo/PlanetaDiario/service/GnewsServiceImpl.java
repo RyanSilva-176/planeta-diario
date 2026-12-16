@@ -20,7 +20,8 @@ public class GnewsServiceImpl implements NoticiaService {
     }
 
     @Override
-    @Cacheable(value = "topHeadlines", key = "#categoria")
+    // não cachear falha (ex.: 429 do GNews), senão a categoria fica em 404 até reiniciar
+    @Cacheable(value = "topHeadlines", key = "#categoria", unless = "#result == null")
     public NoticiaResponse buscarNoticiasPorCategoriasEmAlta(String categoria) {
         String categoriaIngles = converterCategoriaParaIngles(categoria);
         return gnewsClient.getNoticiasPorCategoriasEmAlta(categoriaIngles);
