@@ -1,2 +1,7 @@
 target
 .idea
+.git
+planeta-diario-front
+src/main/resources/application.properties
+src/main/resources/app.key
+src/main/resources/app.pub

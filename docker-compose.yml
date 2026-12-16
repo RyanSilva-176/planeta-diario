@@ -1,47 +1,54 @@
-version: '3.8'
-
 services:
-  db:
+  planeta-db:
     image: postgres:16-alpine
-    container_name: planetadiario-db
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: planetadiario
-      POSTGRES_USER: ricardo
-      POSTGRES_PASSWORD: pirao
-    ports:
-      - "5432:5432"
+      POSTGRES_DB: ${POSTGRES_DB:-planetadiario}
+      POSTGRES_USER: ${POSTGRES_USER:-planeta}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
-    networks:
-      - planeta-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+    networks: [internal]
 
-  backend:
+  planeta-api:
     build: .
-    container_name: planetadiario-api
-    ports:
-      - "8080:8080"
+    restart: unless-stopped
     depends_on:
-      - db
+      planeta-db:
+        condition: service_healthy
     environment:
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/planetadiario
-      - SPRING_DATASOURCE_USERNAME=ricardo
-      - SPRING_DATASOURCE_PASSWORD=pirao
-    networks:
-      - planeta-network
+      SPRING_DATASOURCE_URL: jdbc:postgresql://planeta-db:5432/${POSTGRES_DB:-planetadiario}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-planeta}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      GNEWS_API_KEY: ${GNEWS_API_KEY:?defina GNEWS_API_KEY}
+      ENDPOINT_GNEWS: ${ENDPOINT_GNEWS:-https://gnews.io/api/v4}
+    volumes:
+      - jwtkeys:/app/keys
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      start_period: 60s
+      retries: 5
+    expose: ["8080"]
+    networks: [internal]
 
-  frontend:
+  planeta-web:
     build: ./planeta-diario-front
-    container_name: planetadiario-web
-    ports:
-      - "80:80"
+    restart: unless-stopped
     depends_on:
-      - backend
-    networks:
-      - planeta-network
+      planeta-api:
+        condition: service_healthy
+    expose: ["80"]
+    networks: [internal]
 
 volumes:
   pgdata:
+  jwtkeys:
 
 networks:
-  planeta-network:
-    driver: bridge
+  internal:

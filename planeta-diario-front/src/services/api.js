@@ -1,7 +1,8 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: `http://${window.location.hostname}:8080`,
+  // prod: mesmo domínio, o nginx faz proxy de /api e /auth
+  baseURL: import.meta.env.DEV ? `http://${window.location.hostname}:8080` : "",
 });
 
 api.interceptors.request.use((config) => {
