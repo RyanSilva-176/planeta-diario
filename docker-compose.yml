@@ -1,29 +1,12 @@
+# Banco: serviço Postgres do próprio Dokploy (aba Backups), não sobe aqui.
 services:
-  planeta-db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-planetadiario}
-      POSTGRES_USER: ${POSTGRES_USER:-planeta}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      retries: 10
-    networks: [internal]
-
   planeta-api:
     build: .
     restart: unless-stopped
-    depends_on:
-      planeta-db:
-        condition: service_healthy
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://planeta-db:5432/${POSTGRES_DB:-planetadiario}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-planeta}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${DB_HOST:?defina DB_HOST}:${DB_PORT:-5432}/${DB_NAME:?defina DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:?defina DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       GNEWS_API_KEY: ${GNEWS_API_KEY:?defina GNEWS_API_KEY}
       ENDPOINT_GNEWS: ${ENDPOINT_GNEWS:-https://gnews.io/api/v4}
@@ -35,7 +18,8 @@ services:
       start_period: 60s
       retries: 5
     expose: ["8080"]
-    networks: [internal]
+    # dokploy-network: onde está o banco do Dokploy
+    networks: [internal, dokploy-network]
 
   planeta-web:
     build: ./planeta-diario-front
@@ -47,8 +31,9 @@ services:
     networks: [internal]
 
 volumes:
-  pgdata:
   jwtkeys:
 
 networks:
   internal:
+  dokploy-network:
+    external: true
